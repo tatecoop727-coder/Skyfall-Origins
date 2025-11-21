@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Skyfall Origins</title>
+<style>
+  :root {
+    --navy: #0b1224;
+    --gold: #d4b25c;
+    --blue: #4fc3ff;
+    --purple: #7a5cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin:0; font-family: 'Segoe UI', sans-serif; background: linear-gradient(180deg, #0b1224 0%, #0f1a33 100%); color:#fff; overflow:hidden;
+  }
+  header, footer { padding:8px 14px; background: rgba(10,12,26,0.8); border-bottom:1px solid #1d2544; }
+  h1 { margin:4px 0; }
+  button { cursor:pointer; background: linear-gradient(90deg, var(--blue), var(--gold)); color:#0b1224; border:none; padding:8px 12px; border-radius:6px; font-weight:700; transition: transform 0.1s ease; }
+  button:hover { transform: scale(1.04); }
+  .screen { display:none; padding:12px; }
+  #lobbyScreen { display:block; }
+  #gameScreen { position:relative; }
+  #gameCanvas { background:#091020; border:1px solid #15213f; width:100%; max-height:480px; display:block; margin:0 auto; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; background:rgba(9,13,28,0.85); padding:8px 10px; border-bottom:1px solid #18233f; }
+  .topbar .title { font-size:22px; font-weight:800; color:var(--gold); }
+  .topbar .season { color:var(--blue); font-weight:600; }
+  .card-row { display:flex; gap:10px; margin:12px 0; }
+  .card { flex:1; background:rgba(255,255,255,0.04); padding:14px; border:1px solid rgba(255,255,255,0.08); border-radius:10px; transition: transform 0.1s ease, border 0.2s ease; }
+  .card:hover { transform: translateY(-2px); border-color:var(--gold); }
+  .panel { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px; }
+  .bar { height:10px; background:#1b2a4d; border-radius:4px; overflow:hidden; }
+  .bar span { display:block; height:100%; background:linear-gradient(90deg, var(--blue), var(--gold)); width:50%; }
+  #busThanks { position:absolute; right:10px; top:10px; background:rgba(0,0,0,0.4); padding:6px 8px; border-radius:8px; width:240px; font-size:12px; display:none; }
+  #stormTimer { position:absolute; right:10px; top:10px; background:rgba(10,12,26,0.8); padding:8px 10px; border-radius:8px; font-weight:700; color:var(--blue); }
+  #inventoryPanel, #pauseMenu, #endScreen, #settingsModal, #mapPanel { position:absolute; top:20px; left:50%; transform:translateX(-50%); width:70%; background:rgba(9,12,22,0.95); padding:14px; border:1px solid rgba(255,255,255,0.1); border-radius:10px; display:none; z-index:5; }
+  #mapPanel { height:420px; overflow:auto; }
+  #pauseMenu { width:300px; left:50%; transform:translateX(-50%); }
+  #endScreen { top:60px; }
+  .flex { display:flex; gap:10px; }
+  .column { flex:1; }
+  .badge { padding:2px 6px; border-radius:4px; font-size:10px; }
+  .rarity-Common { background:#6c6c6c; }
+  .rarity-Uncommon { background:#4caf50; }
+  .rarity-Rare { background:#2196f3; }
+  .rarity-Epic { background:#8e44ad; }
+  .rarity-Mythic { background:#fbc02d; color:#0b1224; }
+  #friendsPanel { display:flex; gap:10px; }
+  .tab { background:rgba(255,255,255,0.05); padding:8px; border-radius:6px; cursor:pointer; }
+  .tab.active { border:1px solid var(--gold); }
+  #patchNotes { max-height:320px; overflow:auto; }
+  .note { border:1px solid rgba(255,255,255,0.08); padding:8px; margin-bottom:6px; border-radius:6px; }
+  .bush { fill:#0f803d; }
+  #stormTimer span { color:#f27aff; }
+  #stormOutline { position:absolute; pointer-events:none; border:2px dashed #7b5bf5; border-radius:50%; opacity:0.8; }
+  #worldInfo { position:absolute; left:10px; top:10px; background:rgba(0,0,0,0.3); padding:6px 8px; border-radius:6px; font-size:12px; }
+  #playHint { position:absolute; left:10px; top:60px; background:rgba(0,0,0,0.35); padding:6px 8px; border-radius:6px; font-size:12px; max-width:260px; }
+  #gameHud { position:relative; }
+  .mini-btn { background:rgba(255,255,255,0.08); color:#fff; padding:4px 6px; border-radius:4px; border:1px solid rgba(255,255,255,0.1); cursor:pointer; margin:2px; }
+  #shopGrid, #lockerGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; }
+  .shopItem, .lockerItem { background:rgba(255,255,255,0.05); padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<div id="lobbyScreen" class="screen">
+  <div class="topbar">
+    <div class="title">Skyfall Origins</div>
+    <div class="season">Season 1: Uprising</div>
+    <div id="playerHeader">Name: <span id="playerName">Rookie</span> | Level <span id="playerLevel">1</span> | XP <span id="playerXP">0</span> | Shards: <span id="playerShards">0</span> | Tokens: <span id="playerTokens">0</span> <button id="editNameBtn">Edit</button></div>
+  </div>
+  <div class="card-row">
+    <div id="playCard" class="card">
+      <h2>Play</h2>
+      <p>Drop into the island, survive the storm, and battle 74 bots.</p>
+      <button id="queueBtn">Ready / Start</button>
+      <div id="modeInfo"></div>
+    </div>
+    <div id="lockerCard" class="card">
+      <h2>Locker</h2>
+      <p>Pick your dot color, glider, and emotes.</p>
+      <div id="lockerGrid"></div>
+    </div>
+    <div id="shopCard" class="card">
+      <h2>Item Shop</h2>
+      <p>Buy new dot skins with tokens or shards.</p>
+      <div id="shopGrid"></div>
+    </div>
+    <div id="patchCard" class="card">
+      <h2>Patch Notes</h2>
+      <p>See what changed in Skyfall Origins.</p>
+      <div id="patchNotes"></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>Friends & Party</h3>
+    <div id="friendsPanel">
+      <div class="tab active" data-tab="streamer">Streamer AI</div>
+      <div class="tab" data-tab="recent">Recent Players</div>
+    </div>
+    <div id="friendList"></div>
+    <div id="partyInfo">Party: <span id="partyMembers">You</span></div>
+  </div>
+  <div class="panel" id="playMenu">
+    <h3>Playlists</h3>
+    <div class="flex">
+      <div class="column" id="modeList"></div>
+      <div class="column">
+        <div id="modeDetail">Select a mode</div>
+        <label><input type="checkbox" id="fillToggle" checked> Fill</label>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="battlePassPanel">
+    <h3>Battle Pass</h3>
+    <p>Basic Pass: free | Premium Pass: costs 500 tokens. Levels follow themes explorers → scavengers → elemental guardians → star-forged → mythic warriors with Tier 50 reward Starwarden Vex.</p>
+    <div>Premium Owned: <span id="premiumOwned">No</span> <button id="buyPremium">Purchase Premium</button></div>
+    <div>Level <span id="bpLevel">1</span> | XP <span id="bpXP">0</span> | Potential token earnings up to 1000 premium / 200 free.</div>
+    <div class="bar"><span id="bpBar" style="width:0%"></span></div>
+  </div>
+</div>
+
+<div id="gameScreen" class="screen">
+  <div id="gameHud">
+    <canvas id="gameCanvas" width="960" height="540"></canvas>
+    <div id="stormTimer">Next Storm in <span id="stormCountdown">30</span>s</div>
+    <div id="worldInfo">Zone: <span id="zoneInfo">0</span> | Alive: <span id="aliveCount">75</span> | Kills: <span id="killCount">0</span></div>
+    <div id="playHint">Hit Ready to start. While on the bus press <b>E</b> to jump. Use A/D to move, Space to jump, click to fire, <b>I</b> for inventory, <b>M</b> for map, <b>Esc</b> to pause.</div>
+    <div id="busThanks"></div>
+    <div id="stormOutline"></div>
+    <div id="inventoryPanel"></div>
+    <div id="mapPanel"></div>
+    <div id="pauseMenu">
+      <h3>Paused</h3>
+      <button id="resumeBtn">Resume</button>
+      <button class="mini-btn" id="settingsFromPause">Settings</button>
+      <button id="leaveMatchBtn">Leave Match</button>
+    </div>
+    <div id="endScreen"></div>
+    <div id="settingsModal"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  let gameState = 'lobby';
+  let mapWidth = 14000, mapHeight = 2000;
+  let view = {x:0, y:0, width:960, height:540};
+  let player = null, bots = [], chests=[], bushes=[], vehicles=[];
+  let structures=[];
+  let storm = {center:{x:mapWidth/2,y:mapHeight/2}, radius:5000, nextRadius:3500, nextCenter:{x:mapWidth*0.5,y:mapHeight*0.5}, countdown:30, phase:0};
+  let bus = {x:-1000, y:2000, speed:140, active:true, pathTime:0};
+  let hud = {inventoryOpen:false, mapOpen:false, pause:false};
+  let lootTable = [
+    {name:'Burstline Rifle', rarity:'Common', clip:24, class:'AR'},
+    {name:'Tempest Carbine', rarity:'Uncommon', clip:28, class:'AR'},
+    {name:'Heavy Rail SMG', rarity:'Rare', clip:30, class:'SMG'},
+    {name:'Scatter-Pump', rarity:'Common', clip:3, class:'Shotgun'},
+    {name:'Twinblast Shotgun', rarity:'Rare', clip:2, class:'Shotgun'},
+    {name:'Marksight DMR', rarity:'Rare', clip:10, class:'DMR'},
+    {name:'Boltstrike Sniper', rarity:'Epic', clip:1, class:'Sniper'},
+    {name:'Rift Grenade', rarity:'Epic', clip:1, class:'Utility'},
+    {name:'Molten Charge', rarity:'Rare', clip:1, class:'Utility'},
+    {name:'Blade Dash', rarity:'Epic', clip:2, class:'Melee'},
+    {name:'Prime Scatter-Pump', rarity:'Mythic', clip:4, class:'Shotgun'},
+    {name:'Boltstorm Carbine', rarity:'Mythic', clip:30, class:'AR'},
+    {name:'Glacier Katana', rarity:'Mythic', clip:3, class:'Melee'}
+  ];
+  let consumables = ['Medleaf','Golden Syrup','Radiant Brew','Skyfruit','Beacon Pad','Phase Totem','Medkit'];
+  let keybinds = {
+    moveLeft:'a', moveRight:'d', moveUp:'w', moveDown:'s', jump:' ', interact:'e', map:'m', inventory:'i', reload:'r', thank:'b', pause:'Escape', buildWall:'1', buildRamp:'2', buildPlatform:'3'
+  };
+  let friendCollapsed={streamer:false, recent:false};
+  let settings = {resolution:100, windowed:true, texture:'medium', fpsCap:60, particles:true};
+  let modes = [
+    {name:'Solo Skydrop', desc:'1vAll classic BR', icon:'🪂'},
+    {name:'Duos Clash', desc:'Teams of 2 with fill toggle', icon:'👥'},
+    {name:'Squad Siege', desc:'Teams of 4 storm fight', icon:'👨‍👩‍👧‍👦'},
+    {name:'High Gravity', desc:'LTM: heavier jumps', icon:'🪨'},
+    {name:'Snipers Only', desc:'Scoped fights only', icon:'🎯'},
+    {name:'Close Quarters', desc:'Shotguns + SMGs', icon:'💥'}
+  ];
+  let streamerRoster=['Ninja','Tfue','Nick Eh 30','SypherPk','Bugha','Clix','Cloakzy','Dakotaz','TimTheTatMan','DrLupo','NICKMERCS','Mongraal','TSM Myth','Daequan','Lazerbeam','Loserfruit','Lachlan'];
+  let playerProfile = {name:'Rookie', level:1, xp:0, shards:0, tokens:0, color:'#6cf', selectedCosmetic:'#6cf', ownedColors:['#6cf','#f6c','#6f6','#f90','#9cf'], friends:streamerRoster.map(n=>({name:n, streamer:true})), party:['You'], battlePass:{premium:false, level:1, xp:0, theme:['explorers','scavengers','elemental guardians','star-forged','mythic warriors'], premiumCost:500}};
+  let selectedIndex=0;
+  let materials={Wood:120, Stone:90, Alloy:45};
+  let mapPOIs = [
+    {name:'Dustport Docks', x:800, type:'docks'},
+    {name:'Shatter Springs', x:2200, type:'geyser'},
+    {name:'Brickline Burrow', x:3400, type:'mine'},
+    {name:'Windspear Village', x:4700, type:'wind'},
+    {name:'Glacier Gate', x:6200, type:'ice'},
+    {name:'Radiant Ridge', x:7600, type:'ridge'},
+    {name:'Twin Towers Outpost', x:9100, type:'towers'},
+    {name:'Sunforge Canyon', x:10800, type:'canyon'},
+    {name:'Meadow Market', x:12600, type:'market'}
+  ];
+  function createBots(){
+    const baseNames = ['Aster','Quartz','Nova','Blitz','Comet','Falcon','Shade','Vex','Axel','Raptor','Iris','Jinx','Drift','Echo','Mara','Flint','Rune','Sable','Strix','Hawke'];
+    const streamers=['Ninja','Tfue','Nick Eh 30','SypherPk','Bugha','Clix','Cloakzy','Dakotaz','TimTheTatMan','DrLupo','NICKMERCS','Mongraal','TSM Myth','Daequan','Lazerbeam','Loserfruit','Lachlan'];
+    let arr=[];
+    for(let i=0;i<74;i++){
+      let streamerChance=Math.random()<0.08;
+      let name = streamerChance? streamers[Math.floor(Math.random()*streamers.length)]: baseNames[Math.floor(Math.random()*baseNames.length)]+'-'+(Math.floor(Math.random()*900)+100);
+      let skill = streamerChance? 0.95: 0.35+Math.random()*0.45;
+      arr.push({id:'bot'+i, name, x:bus.x, y:bus.y, vx:0, vy:0, hp:100, shield:50, alive:true, state:'bus', target:null, inv:[], rarityBias: streamerChance? 0.5:0, buildTendency: Math.random(), aggro:Math.random(), dropped:false, stream:streamerChance, hidden:false, lastReload:0, materials:{Wood:80, Stone:60, Alloy:30}});
+      if(streamerChance) addFriend(name,true);
+    }
+    return arr;
+  }
+  function addFriend(name, streamer=false){
+    if(!playerProfile.friends.find(f=>f.name===name)) playerProfile.friends.push({name, streamer});
+  }
+  function pickDrop(bot){
+    let poi = mapPOIs[Math.floor(Math.random()*mapPOIs.length)];
+    return {x:poi.x + (Math.random()*400-200), y:300+Math.random()*200};
+  }
+  function spawnChests(){
+    chests=[];
+    mapPOIs.forEach(p=>{
+      for(let i=0;i<4;i++) chests.push({x:p.x+Math.random()*280-140, y:Math.random()*500+200, opened:false});
+    });
+  }
+  function spawnBushes(){
+    bushes=[];
+    for(let i=0;i<30;i++) bushes.push({x:Math.random()*mapWidth, y:1500+Math.random()*200, radius:40});
+  }
+  function spawnVehicles(){
+    vehicles=[]; for(let i=0;i<6;i++) vehicles.push({type:i%2? 'Gyro-Sled':'Hoverboard MK-1', x:Math.random()*mapWidth, y:1450, mounted:null});
+  }
+  function startMatch(){
+    gameState='game';
+    document.getElementById('lobbyScreen').style.display='none';
+    document.getElementById('gameScreen').style.display='block';
+    document.getElementById('endScreen').style.display='none';
+    document.getElementById('settingsModal').style.display='none';
+    document.getElementById('inventoryPanel').style.display='none';
+    document.getElementById('mapPanel').style.display='none';
+    hud.inventoryOpen=false; hud.mapOpen=false; hud.pause=false;
+    player={name:playerProfile.name, x:bus.x, y:bus.y, vx:0, vy:0, hp:100, shield:0, inv:[], alive:true, state:'bus', hidden:false, kills:0, reloadTime:0, color:playerProfile.selectedCosmetic};
+    bots=createBots();
+    spawnChests(); spawnBushes(); spawnVehicles();
+    structures=[]; bus.x=-1000; bus.y=120; bus.active=true; bus.pathTime=0;
+    storm={center:{x:mapWidth/2,y:mapHeight/2}, radius:5000, nextRadius:3500, nextCenter:{x:mapWidth*0.5,y:mapHeight*0.5}, countdown:30, phase:0};
+    materials={Wood:120, Stone:90, Alloy:45}; selectedIndex=0;
+    document.getElementById('busThanks').style.display='block';
+    thankBusDriverAI();
+  }
+  function thankBusDriverAI(){
+    let list=[]; let panel=document.getElementById('busThanks'); panel.innerHTML='';
+    bots.forEach((b,i)=>{
+      setTimeout(()=>{
+        list.push(b.name+' thanked the bus driver');
+        if(list.length>10) list=[];
+        panel.innerHTML=list.join('<br>');
+      }, i*90);
+    });
+  }
+  function playerThankBus(){
+    if(player && player.state==='bus'){
+      let panel=document.getElementById('busThanks');
+      let lines=panel.innerHTML? panel.innerHTML.split('<br>'):[];
+      if(lines.length>=10) lines=[];
+      lines.push(player.name+' thanked the bus driver');
+      panel.innerHTML=lines.join('<br>');
+    }
+  }
+  function renderLobby(){
+    document.getElementById('playerName').innerText=playerProfile.name;
+    document.getElementById('playerLevel').innerText=playerProfile.level;
+    document.getElementById('playerXP').innerText=playerProfile.xp;
+    document.getElementById('playerShards').innerText=playerProfile.shards;
+    document.getElementById('playerTokens').innerText=playerProfile.tokens;
+    document.getElementById('partyMembers').innerText=playerProfile.party.join(', ');
+    renderLocker(); renderShop(); renderModes(); renderPatchNotes(); renderFriends(); renderBattlePass();
+  }
+  function renderBattlePass(){
+    document.getElementById('premiumOwned').innerText=playerProfile.battlePass.premium? 'Yes':'No';
+    document.getElementById('bpLevel').innerText=playerProfile.battlePass.level;
+    document.getElementById('bpXP').innerText=playerProfile.battlePass.xp;
+    document.getElementById('bpBar').style.width=((playerProfile.battlePass.xp%300)/3)+'%';
+  }
+  function renderLocker(){
+    const grid=document.getElementById('lockerGrid'); grid.innerHTML='';
+    playerProfile.ownedColors.forEach(color=>{
+      let div=document.createElement('div'); div.className='lockerItem';
+      div.innerHTML=`<div style="width:40px;height:40px;border-radius:50%;background:${color}"></div><button data-color="${color}">Equip</button>`;
+      div.querySelector('button').onclick=()=>{ playerProfile.selectedCosmetic=color; renderLobby(); };
+      grid.appendChild(div);
+    });
+  }
+  function renderShop(){
+    const grid=document.getElementById('shopGrid'); grid.innerHTML='';
+    let colors=['#ff6b6b','#ffe66d','#6bff95','#6bd6ff','#c66bff','#ffffff'];
+    colors.forEach((color,i)=>{
+      let price=150+ i*50;
+      let div=document.createElement('div'); div.className='shopItem';
+      div.innerHTML=`<div style="width:40px;height:40px;border-radius:50%;background:${color}"></div><div>Price: ${price} Tokens</div><button>Buy</button>`;
+      div.querySelector('button').onclick=()=>{
+        if(playerProfile.tokens>=price){ playerProfile.tokens-=price; playerProfile.ownedColors.push(color); renderLobby(); alert('Purchased color!'); }
+        else alert('Not enough tokens');
+      };
+      grid.appendChild(div);
+    });
+  }
+  function renderModes(){
+    const list=document.getElementById('modeList'); list.innerHTML='';
+    modes.forEach(m=>{
+      let btn=document.createElement('div'); btn.className='tab'; btn.innerText=`${m.icon} ${m.name}`;
+      btn.onclick=()=>{ document.getElementById('modeDetail').innerHTML=`<h4>${m.name}</h4><p>${m.desc}</p><p>Last Played: Never | Highest Placement: -- | Wins: 0</p>`; };
+      list.appendChild(btn);
+    });
+  }
+  function renderPatchNotes(){
+    const notes=document.getElementById('patchNotes'); notes.innerHTML='';
+    let versions=[
+      {v:'v1.0 Uprising', summary:'Launch of Skyfall Origins with Season 1 island.', details:'Added POIs, mythic loot, Battle Bus, storm logic, loot pools.'},
+      {v:'v1.1 Mobility Refresh', summary:'Windmills & geysers tuned.', details:'Adjusted geyser height, added hoverboard boosts, improved AI rotation.'},
+      {v:'v1.2 Balance', summary:'Shotgun rebalance and bug fixes.', details:'Scatter-Pump spread tightened, DMR sway reduced, performance optimization.'}
+    ];
+    versions.forEach(ver=>{
+      let div=document.createElement('div'); div.className='note';
+      let expanded=false; let body=document.createElement('div'); body.innerText=ver.summary; body.style.marginTop='4px';
+      let toggle=document.createElement('button'); toggle.className='mini-btn'; toggle.innerText='See More';
+      toggle.onclick=()=>{ expanded=!expanded; body.innerText= expanded? ver.details: ver.summary; toggle.innerText= expanded? 'See Less':'See More'; };
+      div.innerHTML=`<strong>${ver.v}</strong>`; div.appendChild(toggle); div.appendChild(body); notes.appendChild(div);
+    });
+  }
+  function renderFriends(){
+    const list=document.getElementById('friendList'); list.innerHTML='';
+    let activeTab=document.querySelector('#friendsPanel .tab.active').dataset.tab;
+    if(friendCollapsed[activeTab]){ list.innerHTML='(Tab minimized)'; return; }
+    let arr = activeTab==='streamer'? playerProfile.friends.filter(f=>f.streamer): playerProfile.friends;
+    arr.forEach(f=>{
+      let row=document.createElement('div'); row.innerHTML=`${f.name} <button class='mini-btn'>Invite</button>`;
+      row.querySelector('button').onclick=()=>{ if(playerProfile.party.length<4){ playerProfile.party.push(f.name); renderLobby(); } };
+      list.appendChild(row);
+    });
+  }
+  document.querySelectorAll('#friendsPanel .tab').forEach(t=>{
+    t.onclick=()=>{ let already=t.classList.contains('active'); document.querySelectorAll('#friendsPanel .tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); if(already) friendCollapsed[t.dataset.tab]=!friendCollapsed[t.dataset.tab]; renderFriends(); };
+  });
+  document.getElementById('editNameBtn').onclick=()=>{
+    let n=prompt('Enter username', playerProfile.name); if(n){ playerProfile.name=n; renderLobby(); }
+  };
+  document.getElementById('buyPremium').onclick=()=>{
+    if(playerProfile.battlePass.premium) return alert('Already owned');
+    if(playerProfile.tokens>=playerProfile.battlePass.premiumCost){ playerProfile.tokens-=playerProfile.battlePass.premiumCost; playerProfile.battlePass.premium=true; renderLobby(); alert('Premium Pass unlocked!'); }
+    else alert('Not enough tokens');
+  };
+  document.getElementById('queueBtn').onclick=()=>startMatch();
+
+  function draw(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.scale(settings.resolution/100, settings.resolution/100);
+    ctx.fillStyle='#0f162d'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    if(gameState==='game'){
+      updateCamera();
+      ctx.translate(-view.x, -view.y);
+      drawBackground();
+      drawPOIs();
+      drawBushes();
+      drawVehicles();
+      drawChests();
+      drawStructures();
+      drawStorm();
+      drawEntities();
+    }
+    ctx.restore();
+    requestAnimationFrame(draw);
+  }
+  function drawBackground(){
+    ctx.fillStyle='#0a1024'; ctx.fillRect(0,0,mapWidth,mapHeight);
+    ctx.fillStyle='#0d142b'; ctx.fillRect(0,mapHeight-120,mapWidth,120);
+    ctx.fillStyle='#123049';
+    for(let i=0;i<mapWidth;i+=300){ ctx.fillRect(i,mapHeight-200,120,80); }
+  }
+  function drawPOIs(){
+    mapPOIs.forEach(p=>{
+      ctx.fillStyle='#1c2f4a'; ctx.fillRect(p.x-120, mapHeight-260, 240, 140);
+      ctx.fillStyle='#fff'; ctx.fillText(p.name, p.x-110, mapHeight-270);
+      switch(p.type){
+        case 'docks': ctx.fillStyle='#3a5678'; ctx.fillRect(p.x-60,mapHeight-300,40,40); break;
+        case 'geyser': ctx.fillStyle='#4fc3ff'; ctx.fillRect(p.x,mapHeight-240,20,80); break;
+        case 'mine': ctx.fillStyle='#8b5a2b'; ctx.fillRect(p.x-80,mapHeight-240,160,60); break;
+        case 'wind': ctx.fillStyle='#6f9bff'; ctx.fillRect(p.x+60,mapHeight-320,10,120); ctx.beginPath(); ctx.arc(p.x+65,mapHeight-320,20,0,Math.PI*2); ctx.fill(); break;
+        case 'ice': ctx.fillStyle='#9be0ff'; ctx.fillRect(p.x-140,mapHeight-240,280,30); break;
+        case 'ridge': ctx.fillStyle='#654321'; ctx.fillRect(p.x-120,mapHeight-200,240,40); break;
+        case 'towers': ctx.fillStyle='#999'; ctx.fillRect(p.x-90,mapHeight-320,70,160); ctx.fillRect(p.x+20,mapHeight-320,70,160); break;
+        case 'canyon': ctx.fillStyle='#c66b3d'; ctx.fillRect(p.x-200,mapHeight-160,400,60); break;
+        case 'market': ctx.fillStyle='#5c9a4f'; ctx.fillRect(p.x-150,mapHeight-200,300,80); break;
+      }
+    });
+  }
+  function drawBushes(){ ctx.fillStyle='#0f803d'; bushes.forEach(b=>{ ctx.beginPath(); ctx.arc(b.x,mapHeight-60, b.radius,0,Math.PI*2); ctx.fill(); }); }
+  function drawVehicles(){
+    ctx.fillStyle='#8cf';
+    vehicles.forEach(v=>{ ctx.fillRect(v.x-20, mapHeight-80, 40,20); ctx.fillText(v.type, v.x-30, mapHeight-90); });
+  }
+  function drawChests(){ ctx.fillStyle='#d8a44c'; chests.forEach(c=>{ if(!c.opened) ctx.fillRect(c.x-10, mapHeight-100,20,20); }); }
+  function drawStructures(){
+    structures.forEach(s=>{ ctx.fillStyle=s.material==='Wood'?'#b36b2c':s.material==='Stone'?'#8a8a8a':'#8bd0ff'; ctx.fillRect(s.x-30, s.y-30,60,10); });
+  }
+  function buildStructure(x,y,material,type='Platform', bag=materials){
+    if(structures.length>=3) structures.shift();
+    if(!bag[material] || bag[material]<=0) return;
+    bag[material]-=10;
+    structures.push({x:clamp(x,40,mapWidth-40), y:clamp(y,40,mapHeight-60), material, type, ttl:60});
+  }
+  function drawEntities(){
+    function drawDot(e,color){ ctx.fillStyle=color; ctx.beginPath(); ctx.arc(e.x, e.y, 10,0,Math.PI*2); ctx.fill(); }
+    if(player && player.alive) drawDot(player, player.color);
+    bots.forEach(b=>{ if(b.alive) drawDot(b, b.stream?'#f9f17a':'#f57a7a'); });
+  }
+  function drawStorm(){
+    ctx.strokeStyle='rgba(124,88,255,0.8)'; ctx.lineWidth=4; ctx.setLineDash([12,8]);
+    ctx.beginPath(); ctx.arc(storm.center.x, storm.center.y, storm.radius, 0, Math.PI*2); ctx.stroke();
+  }
+  function updateCamera(){
+    if(player){ view.x = Math.max(0, Math.min(player.x - canvas.width/2, mapWidth - canvas.width)); view.y = Math.max(0, Math.min(player.y - canvas.height/2, mapHeight - canvas.height)); }
+  }
+  function clamp(n,min,max){ return Math.max(min, Math.min(n,max)); }
+  function update(dt){
+    if(gameState!=='game') return;
+    bus.pathTime += dt;
+    if(bus.active){ bus.x += bus.speed*dt; bus.y = 120 + Math.sin(bus.pathTime*0.2)*30; if(bus.x>mapWidth+500){ bus.active=false; document.getElementById('busThanks').style.display='none'; } }
+    structures.forEach(s=>s.ttl-=dt); structures=structures.filter(s=>s.ttl>0);
+    updateStorm(dt);
+    updateEntities(dt);
+    updateUI();
+  }
+  function updateStorm(dt){
+    storm.countdown -= dt; if(storm.countdown<=0){ storm.phase++; storm.center=storm.nextCenter; storm.radius = storm.nextRadius; storm.nextRadius = Math.max(600, storm.nextRadius-900); storm.nextCenter={x: mapWidth*0.25+Math.random()*mapWidth*0.5, y: mapHeight*0.35+Math.random()*mapHeight*0.3}; storm.countdown=30; }
+    document.getElementById('stormCountdown').innerText=storm.countdown.toFixed(0);
+    document.getElementById('zoneInfo').innerText=storm.phase+1;
+    const outline=document.getElementById('stormOutline');
+    outline.style.width = (storm.nextRadius*2)+'px'; outline.style.height=(storm.nextRadius*2)+'px';
+    outline.style.left = (storm.nextCenter.x - storm.nextRadius - view.x)+'px'; outline.style.top=(storm.nextCenter.y - storm.nextRadius - view.y)+'px';
+  }
+  function updateEntities(dt){
+    let aliveBots=0;
+    bots.forEach(b=>{
+      if(!b.alive) return; aliveBots++;
+      if(b.state==='bus'){
+        if(bus.active && insideStorm(bus.x, bus.y)){
+          if(Math.random()<0.02){ b.state='glide'; b.x=bus.x; b.y=bus.y; b.vx=Math.random()*100-50; b.vy=30; b.dropTarget=pickDrop(b); }
+        }
+        if(!bus.active){ b.state='glide'; b.x=bus.x; b.y=bus.y; b.dropTarget=pickDrop(b); }
+      } else if(b.state==='glide'){
+        b.x += (b.dropTarget.x - b.x)*0.6*dt; b.y += 80*dt; if(Math.abs(b.x-b.dropTarget.x)<20 && b.y>=mapHeight-100){ b.state='ground'; b.y=mapHeight-80; }
+      } else if(b.state==='ground'){
+        aiBehave(b, dt);
+      }
+      b.x=clamp(b.x,0,mapWidth); b.y=clamp(b.y,0,mapHeight-50);
+      if(!insideStorm(b.x,b.y)) b.hp -= dt*8;
+      if(b.hp<=0){ b.alive=false; }
+    });
+    if(player && player.alive){
+      handlePlayerMovement(dt);
+      if(!insideStorm(player.x, player.y)) player.hp -= dt*6;
+      if(player.hp<=0){ player.alive=false; endMatch(false); }
+    }
+    document.getElementById('aliveCount').innerText=(aliveBots + (player && player.alive?1:0));
+  }
+  function aiBehave(b, dt){
+    if(!b.dropTarget) b.dropTarget=pickDrop(b);
+    let dir = Math.sign(b.dropTarget.x - b.x);
+    b.vx = dir * (50 + b.buildTendency*60);
+    b.x += b.vx*dt;
+    if(Math.random()<0.01) b.vy = -120;
+    b.y += b.vy*dt; b.vy += 280*dt;
+    if(b.y>mapHeight-80){ b.y=mapHeight-80; b.vy=0; }
+    applyTraversal(b);
+    let chest = chests.find(c=>!c.opened && Math.abs(c.x-b.x)<30);
+    if(chest){ chest.opened=true; b.inv.push(randomLoot()); }
+    let target = (player && player.alive && !player.hidden)? player:null;
+    if(Math.random()<0.5){ target=null; }
+    let enemy = target || bots.find(o=>o!==b && o.alive && Math.abs(o.x-b.x)<120 && Math.abs(o.y-b.y)<50);
+    if(enemy){ attack(b, enemy, dt); }
+    let heal = b.inv.find(i=>i.type==='consumable' && (i.effect==='Medleaf'||i.effect==='Medkit'||i.effect==='Radiant Brew'));
+    if(b.hp<30 && heal){ b.hp=Math.min(100,b.hp+20); b.inv.splice(b.inv.indexOf(heal),1); }
+    if(structures.length<3 && Math.random()<b.buildTendency*0.005){ buildStructure(b.x,b.y-20,['Wood','Stone','Alloy'][Math.floor(Math.random()*3)],'Platform', b.materials); }
+    if(Math.random()<0.001) b.dropTarget=pickDrop(b);
+  }
+  function attack(attacker, target, dt){
+    let weapon = equippedWeapon(attacker);
+    if(!weapon) return;
+    if(weapon.ammo<=0){ weapon.ammo=weapon.clip; return; }
+    if(Math.random()<0.9*dt){ weapon.ammo--; let dmg = 8 + Math.random()*20; target.hp -= dmg; if(target.hp<=0){ target.alive=false; attacker.inv.push(randomLoot()); if(target===player) endMatch(false); else if(attacker===player){ player.kills++; playerProfile.tokens+=5; } else if(target.name){ addFriend(target.name); } }
+    }
+  }
+  function insideStorm(x,y){
+    let dx=x-storm.center.x, dy=y-storm.center.y; return Math.sqrt(dx*dx+dy*dy)<=storm.radius;
+  }
+  function applyTraversal(entity){
+    mapPOIs.forEach(p=>{
+      let dist=Math.abs(p.x-entity.x);
+      if(dist<80){
+        if(p.type==='geyser' || p.type==='canyon'){ entity.vy=-260; }
+        if(p.type==='wind'){ entity.vy=-200; entity.vx+=50; }
+        if(p.type==='towers'){ entity.vy=-140; }
+        if(p.type==='ice'){ entity.vx*=1.02; }
+      }
+    });
+  }
+  function randomLoot(){
+    if(Math.random()<0.35){
+      let c = consumables[Math.floor(Math.random()*consumables.length)];
+      return {name:c, type:'consumable', rarity:'Uncommon', effect:c};
+    }
+    let weapon = lootTable[Math.floor(Math.random()*lootTable.length)];
+    return {name:weapon.name, rarity:weapon.rarity, clip:weapon.clip, ammo:weapon.clip, type:'weapon'};
+  }
+  function equippedWeapon(user){ return user.inv.find(i=>i.type==='weapon'); }
+  function handlePlayerMovement(dt){
+    let speed = 160;
+    if(keys[keybinds.moveLeft]) player.vx=-speed; else if(keys[keybinds.moveRight]) player.vx=speed; else player.vx=0;
+    if(keys[keybinds.jump] && player.y>=mapHeight-80) player.vy=-220;
+    player.vy += 300*dt;
+    player.x += player.vx*dt; player.y += player.vy*dt;
+    if(keys[keybinds.moveDown]) player.y += 60*dt;
+    applyTraversal(player);
+    player.x=clamp(player.x,0,mapWidth); if(player.y>mapHeight-80){ player.y=mapHeight-80; player.vy=0; }
+  }
+  let keys={};
+  window.addEventListener('keydown',e=>{ keys[e.key]=true; if(e.key===keybinds.inventory){ toggleInventory(); } if(e.key===keybinds.map){ toggleMap(); } if(e.key===keybinds.pause){ togglePause(); } if(e.key===keybinds.thank){ playerThankBus(); } if(e.key===keybinds.reload){ reloadWeapon(); } if(e.key===keybinds.interact){ tryInteract(); } if(e.key===keybinds.buildWall){ buildStructure(player.x, player.y, 'Wood','Wall'); } if(e.key===keybinds.buildRamp){ buildStructure(player.x+20, player.y, 'Stone','Ramp'); } if(e.key===keybinds.buildPlatform){ buildStructure(player.x, player.y-20, 'Alloy','Platform'); } });
+  window.addEventListener('keyup',e=>{ keys[e.key]=false; });
+  canvas.addEventListener('mousedown',()=>{ if(gameState==='game' && player && player.alive) useSelectedItem(); });
+  function tryInteract(){
+    if(player.state==='bus'){ player.state='glide'; player.x=bus.x; player.y=bus.y; player.vy=60; return; }
+    let bush=bushes.find(b=>Math.abs(b.x-player.x)<b.radius && Math.abs(mapHeight-60-player.y)<80);
+    if(bush){ player.hidden=!player.hidden; }
+    let chest = chests.find(c=>!c.opened && Math.abs(c.x-player.x)<30);
+    if(chest){ chest.opened=true; player.inv.push(randomLoot()); refreshInventoryPanel(); }
+    let vehicle = vehicles.find(v=>Math.abs(v.x-player.x)<40);
+    if(vehicle){ vehicle.mounted='player'; }
+  }
+  function useSelectedItem(){
+    let item = player.inv[selectedIndex] || player.inv[0];
+    if(!item) return;
+    if(item.type==='weapon'){
+      let weapon=item; if(weapon.ammo<=0){ reloadWeapon(); return; }
+      weapon.ammo--;
+      let target = bots.find(b=>b.alive && Math.abs(b.x-player.x)<160 && Math.abs(b.y-player.y)<80 && !b.hidden);
+      if(target){ target.hp-=30; if(target.hp<=0){ target.alive=false; player.kills++; playerProfile.tokens+=5; refreshInventoryPanel(); } }
+    } else if(item.type==='consumable'){
+      if(item.effect==='Golden Syrup'){ player.shield=Math.min(100, player.shield+30); }
+      if(item.effect==='Radiant Brew'){ player.shield=Math.min(100, player.shield+20); player.hp=Math.min(100, player.hp+15); }
+      if(item.effect==='Medleaf' || item.effect==='Medkit'){ player.hp=Math.min(100, player.hp+30); }
+      if(item.effect==='Skyfruit'){ player.vy=-260; }
+      if(item.effect==='Beacon Pad'){ buildStructure(player.x, player.y-10, 'Wood', 'Platform'); player.vy=-220; }
+      if(item.effect==='Phase Totem'){ player.hidden=true; setTimeout(()=>player.hidden=false,750); }
+      player.inv.splice(selectedIndex,1); selectedIndex=0; refreshInventoryPanel();
+    }
+  }
+  function reloadWeapon(){
+    let weapon=player.inv[selectedIndex] && player.inv[selectedIndex].type==='weapon'? player.inv[selectedIndex]: equippedWeapon(player);
+    if(weapon){ weapon.ammo=weapon.clip; }
+  }
+  function toggleInventory(){
+    hud.inventoryOpen=!hud.inventoryOpen; refreshInventoryPanel();
+  }
+  function refreshInventoryPanel(){
+    let panel=document.getElementById('inventoryPanel');
+    if(!hud.inventoryOpen){ panel.style.display='none'; return; }
+    panel.style.display='block';
+    let html=`<h3>Inventory</h3><p>Materials - Wood:${materials.Wood} Stone:${materials.Stone} Alloy:${materials.Alloy}</p>`;
+    player.inv.forEach((it,i)=>{ html+=`<div style="border:${i===selectedIndex?'1px solid var(--gold)':'1px solid transparent'};padding:4px">[${i+1}] <span class="badge rarity-${it.rarity}">${it.rarity}</span> ${it.name} (${it.ammo||''}/${it.clip||''}) <button class='mini-btn' data-i='${i}'>Drop</button> <button class='mini-btn' data-sel='${i}'>Select</button> <button class='mini-btn' data-up='${i}'>↑</button> <button class='mini-btn' data-down='${i}'>↓</button></div>`; });
+    html+='<button id="swapColor">Switch Dot Color</button>';
+    panel.innerHTML=html;
+    panel.querySelectorAll('button[data-i]').forEach(btn=>{
+      btn.onclick=()=>{ let idx=parseInt(btn.dataset.i); player.inv.splice(idx,1); refreshInventoryPanel(); };
+    });
+    panel.querySelectorAll('button[data-sel]').forEach(btn=>{ btn.onclick=()=>{ selectedIndex=parseInt(btn.dataset.sel); refreshInventoryPanel(); }; });
+    panel.querySelectorAll('button[data-up]').forEach(btn=>{ btn.onclick=()=>{ let i=parseInt(btn.dataset.up); if(i>0){ [player.inv[i-1],player.inv[i]]=[player.inv[i],player.inv[i-1]]; selectedIndex=i-1; refreshInventoryPanel(); } }; });
+    panel.querySelectorAll('button[data-down]').forEach(btn=>{ btn.onclick=()=>{ let i=parseInt(btn.dataset.down); if(i<player.inv.length-1){ [player.inv[i+1],player.inv[i]]=[player.inv[i],player.inv[i+1]]; selectedIndex=i+1; refreshInventoryPanel(); } }; });
+    panel.querySelector('#swapColor').onclick=()=>{ let c=prompt('New dot color (owned only)', player.color); if(playerProfile.ownedColors.includes(c)){ player.color=c; }
+    };
+  }
+  function toggleMap(){ hud.mapOpen=!hud.mapOpen; let panel=document.getElementById('mapPanel'); panel.style.display=hud.mapOpen?'block':'none'; if(hud.mapOpen){ panel.innerHTML='<h3>Island Map</h3><p>POIs: '+mapPOIs.map(p=>p.name).join(', ')+'</p><p>Boundaries enforced with edge colliders; no one can leave the island. Zip-rails, geysers, windmills, jump vents, and gliders offer traversal. Bushes provide stealth with E to hide.</p>'; }
+  }
+  function togglePause(){ hud.pause=!hud.pause; document.getElementById('pauseMenu').style.display=hud.pause?'block':'none'; }
+  document.getElementById('resumeBtn').onclick=()=>togglePause();
+  document.getElementById('leaveMatchBtn').onclick=()=>{ endMatch(false,true); };
+  document.getElementById('settingsFromPause').onclick=()=>showSettings();
+  function showSettings(){
+    const modal=document.getElementById('settingsModal');
+    modal.style.display='block';
+    let html='<h3>Settings</h3><div class="flex">';
+    html+='<div class="column"><h4>Keybinds</h4>';
+    for(const k in keybinds){ html+=`<div>${k}: <input data-key="${k}" value="${keybinds[k]}"></div>`; }
+    html+='</div><div class="column"><h4>Graphics</h4>';
+    html+=`Resolution <select id='resSel'><option>50</option><option>75</option><option selected>100</option></select><br>`;
+    html+=`FPS Cap <select id='fpsSel'><option>30</option><option selected>60</option></select><br>`;
+    html+=`Texture <select id='texSel'><option>low</option><option selected>medium</option><option>high</option></select><br>`;
+    html+=`Particles <input type='checkbox' id='partSel' ${settings.particles?'checked':''}>`;
+    html+='</div></div><button id="closeSettings">Close</button>';
+    modal.innerHTML=html;
+    modal.querySelectorAll('input[data-key]').forEach(inp=>{ inp.onchange=()=>{ keybinds[inp.dataset.key]=inp.value; }; });
+    modal.querySelector('#resSel').onchange=(e)=>{ settings.resolution=parseInt(e.target.value); };
+    modal.querySelector('#fpsSel').onchange=(e)=>{ settings.fpsCap=parseInt(e.target.value); };
+    modal.querySelector('#texSel').onchange=(e)=>{ settings.texture=e.target.value; };
+    modal.querySelector('#partSel').onchange=(e)=>{ settings.particles=e.target.checked; };
+    modal.querySelector('#closeSettings').onclick=()=>{ modal.style.display='none'; };
+  }
+  function updateUI(){
+    document.getElementById('killCount').innerText=player? player.kills||0:0;
+    if(hud.pause) return;
+    let end = bots.filter(b=>b.alive).length===0;
+    if(end && player && player.alive){ endMatch(true); }
+  }
+  function endMatch(victory, left=false){
+    gameState='lobby';
+    document.getElementById('gameScreen').style.display='none';
+    document.getElementById('lobbyScreen').style.display='block';
+    let end=document.getElementById('endScreen');
+    let tokensGain = (victory?50:0) + (player? (player.kills||0)*5:0);
+    let xpGain = (victory?200:80) + (player?player.kills*30:0);
+    playerProfile.tokens+=tokensGain;
+    playerProfile.xp += xpGain;
+    playerProfile.level = 1 + Math.floor(playerProfile.xp/300);
+    playerProfile.battlePass.xp += xpGain;
+    playerProfile.battlePass.level = 1 + Math.floor(playerProfile.battlePass.xp/300);
+    end.style.display='block';
+    end.innerHTML=`<h3>${victory? 'Victory Royale':'Eliminated'}</h3><p>Eliminations: ${(player&&player.kills)||0} | Damage Done: ${(player&&player.kills*90)||0} | Damage Taken: ${player? (100-player.hp):100}</p><p>Rewards: ${tokensGain} Tokens, ${player?player.xp:0} XP</p><button id='playAgain'>Play Again</button> <button id='backLobby'>Back to Lobby</button>`;
+    end.querySelector('#playAgain').onclick=()=>{ end.style.display='none'; startMatch(); };
+    end.querySelector('#backLobby').onclick=()=>{ end.style.display='none'; renderLobby(); };
+    renderLobby();
+  }
+  setInterval(()=>{ if(gameState==='game' && !hud.pause){ update(0.016); } }, 16);
+  draw();
+  renderLobby();
+})();
+</script>
+</body>
+</html>
